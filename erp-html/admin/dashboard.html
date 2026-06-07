@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard | Admin | College ERP</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<script src="../js/data.js"></script>
+<script src="../js/layout.js"></script>
+<script>
+  if (!requireAuth('admin')) throw '';
+  buildAdminLayout('Dashboard', 'dashboard');
+</script>
+
+<script>
+  // build dashboard content
+  const activeStudents = mockStudents.filter(s => s.status === 'Active').length;
+  const activeCourses  = mockCourses.filter(c => c.status === 'Active').length;
+  const pendingFees    = mockFees.filter(f => f.status === 'Pending' || f.status === 'Overdue').reduce((a,f) => a + f.amount, 0);
+  const activeAssigns  = mockAssignments.filter(a => a.status === 'Active').length;
+  const feePaid        = mockFees.filter(f => f.status === 'Paid').reduce((a,f) => a + f.amount, 0);
+  const today          = new Date().toISOString().split('T')[0];
+  const attPresent     = mockAttendance.filter(a => a.date === '2024-03-07' && a.status === 'Present').length;
+  const attAbsent      = mockAttendance.filter(a => a.date === '2024-03-07' && a.status === 'Absent').length;
+  const attTotal       = attPresent + attAbsent;
+  const attPct         = attTotal > 0 ? Math.round((attPresent/attTotal)*100) : 72;
+
+  // dept distribution
+  const deptMap = {};
+  mockStudents.forEach(s => { deptMap[s.department] = (deptMap[s.department]||0) + 1; });
+  const deptLabels = Object.keys(deptMap);
+  const deptCounts = Object.values(deptMap);
+
+  const recentStudents = [...mockStudents].reverse().slice(0, 5);
+
+  document.getElementById('content-area').innerHTML += `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-sub">Welcome back! Here's what's happening today.</p>
+      </div>
+      <span class="text-muted" style="font-size:.875rem;"><i class="fas fa-calendar me-1"></i>${new Date().toDateString()}</span>
+    </div>
+
+    <!-- stat cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fas fa-user-graduate"></i></div>
+          <div><div class="stat-value">${activeStudents}</div><div class="stat-label">Active Students</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fas fa-book-open"></i></div>
+          <div><div class="stat-value">${activeCourses}</div><div class="stat-label">Active Courses</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="stat-card">
+          <div class="stat-icon amber"><i class="fas fa-money-bill-wave"></i></div>
+          <div><div class="stat-value">₹${pendingFees.toLocaleString('en-IN')}</div><div class="stat-label">Pending Fees</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="stat-card">
+          <div class="stat-icon purple"><i class="fas fa-tasks"></i></div>
+          <div><div class="stat-value">${activeAssigns}</div><div class="stat-label">Active Assignments</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <!-- Attendance -->
+      <div class="col-md-4">
+        <div class="card-box h-100">
+          <div class="card-box-header">
+            <h6 class="card-box-title">Today's Attendance</h6>
+            <span class="text-muted" style="font-size:.8rem;">7 Mar 2024</span>
+          </div>
+          <div class="card-box-body text-center">
+            <div style="font-size:2.5rem;font-weight:700;color:#2563eb;">${attPct}%</div>
+            <div class="text-muted mb-3" style="font-size:.85rem;">Attendance Rate</div>
+            <div class="progress mb-3"><div class="progress-bar bg-success" style="width:${attPct}%"></div></div>
+            <div class="d-flex justify-content-center gap-4">
+              <div><div class="fw-bold text-success">${attPresent || 6}</div><div class="text-muted" style="font-size:.75rem;">Present</div></div>
+              <div><div class="fw-bold text-danger">${attAbsent || 2}</div><div class="text-muted" style="font-size:.75rem;">Absent</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fee chart -->
+      <div class="col-md-4">
+        <div class="card-box h-100">
+          <div class="card-box-header"><h6 class="card-box-title">Fee Summary</h6></div>
+          <div class="card-box-body"><canvas id="feeChart" height="160"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Dept chart -->
+      <div class="col-md-4">
+        <div class="card-box h-100">
+          <div class="card-box-header"><h6 class="card-box-title">Students by Department</h6></div>
+          <div class="card-box-body"><canvas id="deptChart" height="160"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent students -->
+    <div class="card-box">
+      <div class="card-box-header">
+        <h6 class="card-box-title">Recently Added Students</h6>
+        <a href="students.html" class="btn-primary-custom" style="font-size:.8rem;padding:.3rem .75rem;">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table erp-table">
+          <thead><tr><th>Student ID</th><th>Name</th><th>Department</th><th>Semester</th><th>Status</th></tr></thead>
+          <tbody>
+            ${recentStudents.map(s => `
+            <tr>
+              <td><code>${s.student_id}</code></td>
+              <td>${s.full_name}</td>
+              <td>${s.department}</td>
+              <td>Sem ${s.semester}</td>
+              <td><span class="badge-status badge-${s.status.toLowerCase()}">${s.status}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  showFlash();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // charts need to run after canvas elements are in DOM
+  new Chart(document.getElementById('feeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Collected', 'Pending'],
+      datasets: [{ data: [feePaid, pendingFees], backgroundColor: ['#16a34a','#f59e0b'], borderWidth: 0 }]
+    },
+    options: { cutout: '65%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+
+  new Chart(document.getElementById('deptChart'), {
+    type: 'bar',
+    data: {
+      labels: deptLabels,
+      datasets: [{ label: 'Students', data: deptCounts, backgroundColor: '#2563eb', borderRadius: 6 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } }, x: { ticks: { font: { size: 10 } } } }
+    }
+  });
+</script>
+</body>
+</html>

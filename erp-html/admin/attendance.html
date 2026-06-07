@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Attendance | Admin | College ERP</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<script src="../js/data.js"></script>
+<script src="../js/layout.js"></script>
+<script>if(!requireAuth('admin'))throw''; buildAdminLayout('Attendance Management','attendance');</script>
+<script>
+let attendance = JSON.parse(localStorage.getItem('erp_attendance')||'null') || mockAttendance;
+let students   = JSON.parse(localStorage.getItem('erp_students')||'null')   || mockStudents;
+let courses    = JSON.parse(localStorage.getItem('erp_courses')||'null')     || mockCourses;
+function saveAtt(){ localStorage.setItem('erp_attendance', JSON.stringify(attendance)); }
+
+function getStudentName(sid){ const s=students.find(x=>x.id===sid); return s?s.full_name:'Unknown'; }
+function getStudentCode(sid){ const s=students.find(x=>x.id===sid); return s?s.student_id:''; }
+function getCourseName(cid){ const c=courses.find(x=>x.id===cid); return c?c.course_name:'Unknown'; }
+
+function renderTable(){
+  const cFilter = parseInt(document.getElementById('f-course').value)||0;
+  const dFilter = document.getElementById('f-date').value;
+  let list = attendance;
+  if(cFilter) list = list.filter(a=>a.course_id===cFilter);
+  if(dFilter)  list = list.filter(a=>a.date===dFilter);
+  list = [...list].reverse().slice(0,100);
+  const tb = document.getElementById('att-tbody');
+  tb.innerHTML = list.length ? list.map((r,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td>${getStudentName(r.student_id)} <small class="text-muted">(${getStudentCode(r.student_id)})</small></td>
+      <td>${getCourseName(r.course_id)}</td>
+      <td>${r.date}</td>
+      <td><span class="badge-status badge-${r.status.toLowerCase()}">${r.status}</span></td>
+      <td>${r.remarks||'—'}</td>
+      <td><button class="btn-action btn-delete" onclick="deleteAtt(${r.id})"><i class="fas fa-trash"></i></button></td>
+    </tr>`).join('') : `<tr><td colspan="7" class="text-center text-muted py-4">No records found</td></tr>`;
+}
+
+function deleteAtt(id){
+  if(!confirmDelete()) return;
+  attendance=attendance.filter(a=>a.id!==id); saveAtt(); renderTable(); setFlash('success','Deleted.'); showFlash();
+}
+
+function saveAttendance(e){
+  e.preventDefault();
+  const student_id = parseInt(document.getElementById('m-student').value);
+  const course_id  = parseInt(document.getElementById('m-course').value);
+  const date       = document.getElementById('m-date').value;
+  const status     = document.getElementById('m-status').value;
+  const remarks    = document.getElementById('m-remarks').value;
+  // upsert
+  const existing = attendance.findIndex(a=>a.student_id===student_id&&a.course_id===course_id&&a.date===date);
+  if(existing>=0){ attendance[existing].status=status; attendance[existing].remarks=remarks; }
+  else { attendance.push({ id:Math.max(...attendance.map(a=>a.id))+1, student_id, course_id, date, status, remarks }); }
+  saveAtt(); bootstrap.Modal.getInstance(document.getElementById('attModal')).hide();
+  renderTable(); setFlash('success','Attendance saved!'); showFlash();
+}
+
+const courseOptions = courses.map(c=>`<option value="${c.id}">${c.course_code} - ${c.course_name}</option>`).join('');
+const studentOptions = students.map(s=>`<option value="${s.id}">${s.full_name} (${s.student_id})</option>`).join('');
+const today = new Date().toISOString().split('T')[0];
+
+document.getElementById('content-area').innerHTML += `
+  <div class="page-header">
+    <div><h1 class="page-title">Attendance Management</h1><p class="page-sub">Track and manage student attendance</p></div>
+    <button class="btn-primary-custom" data-bs-toggle="modal" data-bs-target="#attModal"><i class="fas fa-plus"></i> Add Record</button>
+  </div>
+
+  <div class="card-box mb-3">
+    <div class="card-box-body py-2">
+      <div class="d-flex flex-wrap gap-2">
+        <select id="f-course" class="form-select" style="width:auto;" onchange="renderTable()">
+          <option value="">All Courses</option>${courseOptions}
+        </select>
+        <input type="date" id="f-date" class="form-control" style="width:auto;" value="${today}" onchange="renderTable()"/>
+        <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('f-course').value='';document.getElementById('f-date').value='';renderTable()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-box">
+    <div class="table-responsive">
+      <table class="table erp-table">
+        <thead><tr><th>#</th><th>Student</th><th>Course</th><th>Date</th><th>Status</th><th>Remarks</th><th>Action</th></tr></thead>
+        <tbody id="att-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="modal fade" id="attModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Add Attendance</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form onsubmit="saveAttendance(event)">
+          <div class="modal-body row g-3">
+            <div class="col-12"><label class="form-label">Student</label>
+              <select id="m-student" class="form-select" required><option value="">Select student</option>${studentOptions}</select></div>
+            <div class="col-12"><label class="form-label">Course</label>
+              <select id="m-course" class="form-select" required><option value="">Select course</option>${courseOptions}</select></div>
+            <div class="col-md-6"><label class="form-label">Date</label><input type="date" id="m-date" class="form-control" value="${today}" required/></div>
+            <div class="col-md-6"><label class="form-label">Status</label>
+              <select id="m-status" class="form-select"><option>Present</option><option>Absent</option><option>Late</option></select></div>
+            <div class="col-12"><label class="form-label">Remarks</label><input type="text" id="m-remarks" class="form-control" placeholder="Optional"/></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn-primary-custom"><i class="fas fa-save me-1"></i>Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>`;
+renderTable(); showFlash();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body></html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Profile | Student | College ERP</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<script src="../js/data.js"></script>
+<script src="../js/layout.js"></script>
+<script>if(!requireAuth('student'))throw''; buildStudentLayout('My Profile','profile');</script>
+<script>
+  const s = getCurrentStudent();
+  const fields = [
+    ['Email','email','fas fa-envelope'],
+    ['Phone','phone','fas fa-phone'],
+    ['Date of Birth','dob','fas fa-birthday-cake'],
+    ['Gender','gender','fas fa-user'],
+    ['Department','department','fas fa-building'],
+    ['Semester','semester','fas fa-layer-group'],
+    ['Academic Year','year','fas fa-calendar'],
+  ];
+
+  document.getElementById('content-area').innerHTML+=`
+    <div class="page-header"><h1 class="page-title">My Profile</h1></div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card-box text-center" style="padding:2rem 1.5rem;">
+          <div style="width:80px;height:80px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:700;color:#2563eb;margin:0 auto 1rem;">
+            ${s.full_name.charAt(0).toUpperCase()}
+          </div>
+          <h5 style="font-weight:600;margin-bottom:4px;">${s.full_name}</h5>
+          <p style="color:#64748b;font-size:.875rem;margin:0;">${s.student_id}</p>
+          <span class="badge-status badge-${s.status.toLowerCase()} mt-2 d-inline-block">${s.status}</span>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="card-box">
+          <div class="card-box-header"><h6 class="card-box-title">Personal Information</h6></div>
+          <div class="card-box-body">
+            <div class="row g-3" style="font-size:.875rem;">
+              ${fields.map(([label,key,icon])=>`
+              <div class="col-md-6">
+                <div style="color:#94a3b8;font-size:.75rem;margin-bottom:2px;">${label}</div>
+                <div style="font-weight:500;display:flex;align-items:center;gap:.4rem;">
+                  <i class="${icon}" style="color:#94a3b8;width:14px;"></i>
+                  ${s[key]||'—'}${key==='semester'?' Semester':''}
+                </div>
+              </div>`).join('')}
+              <div class="col-12">
+                <div style="color:#94a3b8;font-size:.75rem;margin-bottom:2px;">Address</div>
+                <div style="font-weight:500;">${s.address||'—'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  showFlash();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body></html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fees | Admin | College ERP</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<script src="../js/data.js"></script>
+<script src="../js/layout.js"></script>
+<script>if(!requireAuth('admin'))throw''; buildAdminLayout('Fee Management','fees');</script>
+<script>
+let fees     = JSON.parse(localStorage.getItem('erp_fees')||'null')     || mockFees;
+let students = JSON.parse(localStorage.getItem('erp_students')||'null') || mockStudents;
+function saveFees(){ localStorage.setItem('erp_fees', JSON.stringify(fees)); }
+function getSName(id){ const s=students.find(x=>x.id===id); return s?s.full_name:'?'; }
+function getSCode(id){ const s=students.find(x=>x.id===id); return s?s.student_id:''; }
+
+function renderStats(){
+  const paid=fees.filter(f=>f.status==='Paid').reduce((a,f)=>a+f.amount,0);
+  const pending=fees.filter(f=>f.status==='Pending').reduce((a,f)=>a+f.amount,0);
+  const overdue=fees.filter(f=>f.status==='Overdue').reduce((a,f)=>a+f.amount,0);
+  const waived=fees.filter(f=>f.status==='Waived').reduce((a,f)=>a+f.amount,0);
+  const fmt=n=>'₹'+n.toLocaleString('en-IN');
+  document.getElementById('stat-paid').textContent=fmt(paid);
+  document.getElementById('stat-pending').textContent=fmt(pending);
+  document.getElementById('stat-overdue').textContent=fmt(overdue);
+  document.getElementById('stat-waived').textContent=fmt(waived);
+}
+
+function renderTable(){
+  const sf=parseInt(document.getElementById('f-student').value)||0;
+  const st=document.getElementById('f-status').value;
+  let list=fees;
+  if(sf) list=list.filter(f=>f.student_id===sf);
+  if(st) list=list.filter(f=>f.status===st);
+  list=[...list].reverse();
+  const tb=document.getElementById('fees-tbody');
+  tb.innerHTML=list.length?list.map((r,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td>${getSName(r.student_id)} <small class="text-muted">(${getSCode(r.student_id)})</small></td>
+      <td>${r.fee_type}</td>
+      <td>₹${r.amount.toLocaleString('en-IN')}</td>
+      <td>${r.due_date}</td>
+      <td>${r.paid_date||'—'}</td>
+      <td>${r.payment_method||'—'}</td>
+      <td><span class="badge-status badge-${r.status.toLowerCase()}">${r.status}</span></td>
+      <td>
+        <button class="btn-action btn-edit me-1" onclick='openEdit(${JSON.stringify(r)})'><i class="fas fa-edit"></i></button>
+        <button class="btn-action btn-delete" onclick="deleteFee(${r.id})"><i class="fas fa-trash"></i></button>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="9" class="text-center text-muted py-4">No records</td></tr>`;
+}
+
+function deleteFee(id){ if(!confirmDelete()) return; fees=fees.filter(f=>f.id!==id); saveFees(); renderTable(); renderStats(); setFlash('success','Deleted.'); showFlash(); }
+
+function togglePaidFields(val){
+  document.getElementById('paid-fields').style.display=val==='Paid'?'block':'none';
+}
+
+function resetForm(){
+  document.getElementById('form-action').value='add';
+  document.getElementById('fee-form').reset();
+  document.getElementById('modal-title').textContent='Add Fee Record';
+  document.getElementById('paid-fields').style.display='none';
+}
+
+function openEdit(r){
+  document.getElementById('form-action').value='edit';
+  document.getElementById('f-fid').value=r.id;
+  document.getElementById('f-student-m').value=r.student_id;
+  document.getElementById('f-type').value=r.fee_type;
+  document.getElementById('f-amount').value=r.amount;
+  document.getElementById('f-due').value=r.due_date;
+  document.getElementById('f-status-m').value=r.status; togglePaidFields(r.status);
+  if(r.paid_date) document.getElementById('f-paid-date').value=r.paid_date;
+  document.getElementById('f-method').value=r.payment_method||'';
+  document.getElementById('f-txn').value=r.transaction_id||'';
+  document.getElementById('modal-title').textContent='Edit Fee Record';
+  new bootstrap.Modal(document.getElementById('feeModal')).show();
+}
+
+function handleSubmit(e){
+  e.preventDefault();
+  const status=document.getElementById('f-status-m').value;
+  const data={
+    student_id:parseInt(document.getElementById('f-student-m').value),
+    fee_type:document.getElementById('f-type').value,
+    amount:parseFloat(document.getElementById('f-amount').value),
+    due_date:document.getElementById('f-due').value,
+    status,
+    paid_date:status==='Paid'?document.getElementById('f-paid-date').value:null,
+    payment_method:document.getElementById('f-method').value,
+    transaction_id:document.getElementById('f-txn').value,
+    remarks:'',
+  };
+  if(document.getElementById('form-action').value==='add'){
+    data.id=Math.max(...fees.map(f=>f.id))+1; fees.unshift(data); setFlash('success','Fee record added!');
+  } else {
+    const id=parseInt(document.getElementById('f-fid').value);
+    const idx=fees.findIndex(f=>f.id===id);
+    if(idx>=0) fees[idx]={...fees[idx],...data};
+    setFlash('success','Fee record updated!');
+  }
+  saveFees();
+  bootstrap.Modal.getInstance(document.getElementById('feeModal')).hide();
+  renderTable(); renderStats(); showFlash();
+}
+
+const today=new Date().toISOString().split('T')[0];
+const sOpts=students.map(s=>`<option value="${s.id}">${s.full_name} (${s.student_id})</option>`).join('');
+
+document.getElementById('content-area').innerHTML+=`
+  <div class="page-header">
+    <div><h1 class="page-title">Fee Management</h1><p class="page-sub">Track student fee payments</p></div>
+    <button class="btn-primary-custom" data-bs-toggle="modal" data-bs-target="#feeModal" onclick="resetForm()"><i class="fas fa-plus"></i> Add Fee Record</button>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon green"><i class="fas fa-money-bill-wave"></i></div><div><div class="stat-value" id="stat-paid">₹0</div><div class="stat-label">Collected</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon amber"><i class="fas fa-clock"></i></div><div><div class="stat-value" id="stat-pending">₹0</div><div class="stat-label">Pending</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div><div><div class="stat-value" id="stat-overdue">₹0</div><div class="stat-label">Overdue</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon purple"><i class="fas fa-hand-holding-usd"></i></div><div><div class="stat-value" id="stat-waived">₹0</div><div class="stat-label">Waived</div></div></div></div>
+  </div>
+  <div class="card-box mb-3"><div class="card-box-body py-2"><div class="d-flex flex-wrap gap-2">
+    <select id="f-student" class="form-select" style="width:auto;" onchange="renderTable()"><option value="">All Students</option>${sOpts}</select>
+    <select id="f-status" class="form-select" style="width:auto;" onchange="renderTable()">
+      <option value="">All Status</option><option>Pending</option><option>Paid</option><option>Overdue</option><option>Waived</option>
+    </select>
+    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('f-student').value='';document.getElementById('f-status').value='';renderTable()">Clear</button>
+  </div></div></div>
+  <div class="card-box"><div class="table-responsive">
+    <table class="table erp-table">
+      <thead><tr><th>#</th><th>Student</th><th>Fee Type</th><th>Amount</th><th>Due Date</th><th>Paid Date</th><th>Method</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="fees-tbody"></tbody>
+    </table>
+  </div></div>
+
+  <div class="modal fade" id="feeModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="modal-title">Add Fee Record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <form id="fee-form" onsubmit="handleSubmit(event)">
+        <input type="hidden" id="form-action" value="add"/><input type="hidden" id="f-fid"/>
+        <div class="modal-body row g-3">
+          <div class="col-12"><label class="form-label">Student *</label><select id="f-student-m" class="form-select" required><option value="">Select</option>${sOpts}</select></div>
+          <div class="col-md-6"><label class="form-label">Fee Type *</label><input type="text" id="f-type" class="form-control" placeholder="e.g. Tuition Fee" required/></div>
+          <div class="col-md-6"><label class="form-label">Amount (₹) *</label><input type="number" id="f-amount" class="form-control" step="0.01" min="0" required/></div>
+          <div class="col-md-6"><label class="form-label">Due Date *</label><input type="date" id="f-due" class="form-control" required/></div>
+          <div class="col-md-6"><label class="form-label">Status</label>
+            <select id="f-status-m" class="form-select" onchange="togglePaidFields(this.value)">
+              <option value="Pending">Pending</option><option value="Paid">Paid</option><option value="Overdue">Overdue</option><option value="Waived">Waived</option>
+            </select>
+          </div>
+          <div id="paid-fields" style="display:none;" class="col-12">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Paid Date</label><input type="date" id="f-paid-date" class="form-control" value="${today}"/></div>
+              <div class="col-md-6"><label class="form-label">Payment Method</label>
+                <select id="f-method" class="form-select"><option value="">Select</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option></select>
+              </div>
+              <div class="col-12"><label class="form-label">Transaction ID</label><input type="text" id="f-txn" class="form-control"/></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn-primary-custom"><i class="fas fa-save me-1"></i>Save</button>
+        </div>
+      </form>
+    </div></div>
+  </div>`;
+renderTable(); renderStats(); showFlash();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body></html>

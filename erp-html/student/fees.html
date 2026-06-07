@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fee Status | Student | College ERP</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<script src="../js/data.js"></script>
+<script src="../js/layout.js"></script>
+<script>if(!requireAuth('student'))throw''; buildStudentLayout('My Fee Status','fees');</script>
+<script>
+  const s     = getCurrentStudent();
+  const sid   = s.id;
+  const fees  = JSON.parse(localStorage.getItem('erp_fees')||'null') || mockFees;
+  const myFees= fees.filter(f=>f.student_id===sid);
+
+  const paid    = myFees.filter(f=>f.status==='Paid').reduce((a,f)=>a+f.amount,0);
+  const pending = myFees.filter(f=>f.status==='Pending').reduce((a,f)=>a+f.amount,0);
+  const overdue = myFees.filter(f=>f.status==='Overdue').reduce((a,f)=>a+f.amount,0);
+  const allTotal= myFees.reduce((a,f)=>a+f.amount,0);
+  const paidPct = allTotal>0?Math.round((paid/allTotal)*100):0;
+  const totalDue= pending+overdue;
+  const fmt=n=>'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2});
+
+  document.getElementById('content-area').innerHTML+=`
+    <div class="page-header"><h1 class="page-title">My Fee Status</h1></div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card-box" style="padding:1.5rem;text-align:center;">
+          <div style="font-size:.875rem;color:#64748b;margin-bottom:.5rem;">Total Fees Paid</div>
+          <div style="font-size:2rem;font-weight:700;color:#16a34a;">${fmt(paid)}</div>
+          <div class="progress mt-2 mb-1"><div class="progress-bar bg-success" style="width:${paidPct}%"></div></div>
+          <div style="font-size:.8rem;color:#94a3b8;">${paidPct}% of total</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="stat-card" style="flex-direction:column;align-items:flex-start;gap:.5rem;padding:1.25rem;">
+          <div class="d-flex align-items-center gap-2 w-100">
+            <div class="stat-icon amber"><i class="fas fa-clock"></i></div>
+            <div><div class="stat-value" style="font-size:1.4rem;">${fmt(pending)}</div><div class="stat-label">Pending</div></div>
+          </div>
+          <div class="d-flex align-items-center gap-2 w-100">
+            <div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div>
+            <div><div class="stat-value" style="font-size:1.4rem;">${fmt(overdue)}</div><div class="stat-label">Overdue</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card-box" style="padding:1.5rem;">
+          ${totalDue>0 ? `<div class="alert alert-danger mb-0 py-2"><i class="fas fa-exclamation-circle me-2"></i>
+            <strong>${fmt(totalDue)}</strong> total amount due.<br>
+            <small>Please contact accounts office to clear your dues.</small></div>` :
+            `<div class="alert alert-success mb-0 py-2"><i class="fas fa-check-circle me-2"></i>
+            All fees are cleared! No dues pending.</div>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <div class="card-box-header"><h6 class="card-box-title">Fee Records</h6></div>
+      <div class="table-responsive">
+        <table class="table erp-table">
+          <thead><tr><th>#</th><th>Fee Type</th><th>Amount</th><th>Due Date</th><th>Paid Date</th><th>Method</th><th>Txn ID</th><th>Status</th></tr></thead>
+          <tbody>
+            ${myFees.length?myFees.map((f,i)=>`
+            <tr class="${f.status==='Overdue'?'table-danger':''}">
+              <td>${i+1}</td>
+              <td><strong>${f.fee_type}</strong></td>
+              <td>${fmt(f.amount)}</td>
+              <td>${formatDate(f.due_date)}</td>
+              <td>${f.paid_date?formatDate(f.paid_date):'—'}</td>
+              <td>${f.payment_method||'—'}</td>
+              <td>${f.transaction_id?`<code>${f.transaction_id}</code>`:'—'}</td>
+              <td><span class="badge-status badge-${f.status.toLowerCase()}">${f.status}</span></td>
+            </tr>`).join('') : '<tr><td colspan="8" class="text-center text-muted py-4">No fee records found</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+  showFlash();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body></html>
